@@ -34,13 +34,13 @@ footer{text-align:center;color:var(--mute);margin-top:28px;font-size:13px}
 <header><h1>Lua Deobfuscator</h1><p>Support Prometheus/WeAreDevs + LuaJIT</p></header>
 <div id="drop">
 <button id="remove" aria-label="Hapus file" hidden>×</button>
-<p id="name">Drag file ke sini</p>
+<p id="name">Upload File Here</p>
 <input type="file" id="file" hidden>
 <div class="row"><button id="load">Upload File</button></div>
 </div>
 <div class="row"><button id="deob" class="main" disabled>Deobfuscate</button></div>
 <p id="status" role="status"></p>
-<div class="row" id="out" hidden><button id="save" class="main">Download hasil</button></div>
+<div class="row" id="out" hidden><button id="save" class="main">Download The Result</button></div>
 <footer>Lua Deobfuscator | Razzinsomnia</footer>
 </main>
 <script>
@@ -50,7 +50,7 @@ let file = null, result = '', busy = false;
 
 const say = (text, err) => { $('status').textContent = text; $('status').className = err ? 'err' : ''; };
 function show() {
-  $('name').textContent = file ? file.name + ' (' + (file.size / 1024).toFixed(1) + ' KB)' : 'Drag file ke sini';
+  $('name').textContent = file ? file.name + ' (' + (file.size / 1024).toFixed(1) + ' KB)' : 'Upload File Here';
   $('remove').hidden = !file;
   $('load').hidden = !!file;
   $('deob').disabled = busy || !file;
