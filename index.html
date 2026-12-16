@@ -74,9 +74,14 @@ $('file').onchange = e => pick(e.target.files[0]);
   if (type === 'drop' && e.dataTransfer.files[0]) pick(e.dataTransfer.files[0]);
 }));
 
+async function fixName(source) {
+  const head = new Uint8Array(await source.slice(0, 1).arrayBuffer());
+  const baseName = source.name.replace(/(\.(lua|luac|txt))+$/i, '') || 'input';
+  return baseName + (head[0] === 27 ? '.luac' : '.lua');
+}
 async function call(path) {
   const body = new FormData();
-  body.append('file', file);
+  body.append('file', file, await fixName(file));
   const res = await fetch(apiBase + path, { method: 'POST', body });
   const text = await res.text();
   let data = null;
