@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lua Deobfuscator</title>
+<style>
+:root{color-scheme:dark;--bg:#07090f;--panel:#10141f;--line:#232b40;--ink:#e8ecf8;--mute:#8691ad;--blue:#4f8cff;--bad:#ff8585}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:28px 16px}
+header{text-align:center;margin-bottom:24px}
+h1{font-size:clamp(1.7rem,7vw,2.6rem);margin:0;color:var(--blue)}
+p{color:var(--mute);margin:8px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+#drop{position:relative;border:2px dashed var(--line);border-radius:14px;background:var(--panel);padding:36px 16px;text-align:center}
+#drop.over{border-color:var(--blue)}
+#name{overflow-wrap:anywhere;color:var(--ink)}
+#remove{position:absolute;top:8px;right:8px;flex:none;width:36px;height:36px;padding:0;font-size:20px}
+[hidden]{display:none!important}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+button{flex:1;font:600 .95rem system-ui;padding:11px 16px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+button.main{background:var(--blue);border-color:var(--blue);color:#04101f}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+#status{min-height:24px;text-align:center}
+#status.err{color:var(--bad)}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto;max-height:60vh;font:13px/1.5 ui-monospace,monospace}
+footer{text-align:center;color:var(--mute);margin-top:28px;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Lua Deobfuscator</h1><p>Support Prometheus/WeAreDevs + LuaJIT</p></header>
+<div id="drop">
+<button id="remove" aria-label="Hapus file" hidden>×</button>
+<p id="name">Drag file ke sini</p>
+<input type="file" id="file" accept=".lua,.luac,.txt" hidden>
+<div class="row"><button id="load">Upload File</button></div>
+</div>
+<div class="row"><button id="deob" class="main" disabled>Deobfuscate</button></div>
+<p id="status" role="status"></p>
+<div class="row" id="out" hidden><button id="save" class="main">Download hasil</button></div>
+<footer>Lua Deobfuscator | Razzinsomnia</footer>
+</main>
+<script>
+const apiBase = location.protocol === 'file:' ? 'https://luadeobfuscator-five.vercel.app' : '/api';
+const $ = id => document.getElementById(id);
+let file = null, result = '', busy = false;
+
+const say = (text, err) => { $('status').textContent = text; $('status').className = err ? 'err' : ''; };
+function show() {
+  $('name').textContent = file ? file.name + ' (' + (file.size / 1024).toFixed(1) + ' KB)' : 'Drag file ke sini';
+  $('remove').hidden = !file;
+  $('load').hidden = !!file;
+  $('deob').disabled = busy || !file;
+  $('remove').disabled = busy;
+}
+function pick(f) {
+  if (busy) return;
+  file = f || null;
+  result = '';
+  $('file').value = '';
+  $('out').hidden = true;
+  say('');
+  show();
+}
+$('load').onclick = () => $('file').click();
+$('remove').onclick = () => pick(null);
+$('file').onchange = e => pick(e.target.files[0]);
+['dragover', 'dragleave', 'drop'].forEach(type => window.addEventListener(type, e => {
+  e.preventDefault();
+  $('drop').classList.toggle('over', type === 'dragover');
+  if (type === 'drop' && e.dataTransfer.files[0]) pick(e.dataTransfer.files[0]);
+}));
+
+async function call(path) {
+  const body = new FormData();
+  body.append('file', file);
+  const res = await fetch(apiBase + path, { method: 'POST', body });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || 'Server menolak (HTTP ' + res.status + ')');
+  return data;
+}
+$('deob').onclick = async () => {
+  busy = true; show();
+  $('out').hidden = true;
+  let found = '';
+  try {
+    say('Mendeteksi obfuscator…');
+    try {
+      const o = (await call('/detect')).obfuscator;
+      if (o) found = o.name;
+    } catch (e) { }
+    say((found ? 'Terdeteksi ' + found + '. ' : '') + 'Sedang deobfuscate…');
+    const data = await call('/deobfuscate');
+    result = data.result;
+    $('out').hidden = false;
+    say((found ? found + ', ' : '') + 'selesai dalam ' + data.elapsed);
+  } catch (e) {
+    say(e instanceof TypeError ? 'Tidak bisa menghubungi API. Cek koneksi atau proxy/CORS.' : e.message, true);
+  }
+  busy = false; show();
+};
+$('save').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([result]));
+  a.download = file.name.replace(/\.\w+$/, '') + '.deobf.lua';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+</script>
+</body>
+</html>
