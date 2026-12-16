@@ -35,7 +35,7 @@ footer{text-align:center;color:var(--mute);margin-top:28px;font-size:13px}
 <div id="drop">
 <button id="remove" aria-label="Hapus file" hidden>×</button>
 <p id="name">Drag file ke sini</p>
-<input type="file" id="file" accept=".lua,.luac,.txt" hidden>
+<input type="file" id="file" hidden>
 <div class="row"><button id="load">Upload File</button></div>
 </div>
 <div class="row"><button id="deob" class="main" disabled>Deobfuscate</button></div>
@@ -78,8 +78,14 @@ async function call(path) {
   const body = new FormData();
   body.append('file', file);
   const res = await fetch(apiBase + path, { method: 'POST', body });
-  const data = await res.json().catch(() => null);
-  if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || 'Server menolak (HTTP ' + res.status + ')');
+  const text = await res.text();
+  let data = null;
+  try { data = JSON.parse(text); } catch (e) { data = null; }
+  if (!res.ok || !data || !data.ok) {
+    const detail = data && data.error ? data.error : text;
+    const message = typeof detail === 'string' ? detail : JSON.stringify(detail);
+    throw new Error(path + ' gagal (HTTP ' + res.status + '): ' + message.slice(0, 200));
+  }
   return data;
 }
 $('deob').onclick = async () => {
