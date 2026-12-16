@@ -7,3 +7,7 @@ Website For Deobfuscate Script Lua / Luac (Support WeAreDevs + LuaJIT).
 - Upload `.lua`, `.luac`
 - Process Deobfuscate Script
 - Download The Result
+
+## Credit
+
+API Deobfuscator From Aarmaaa28
