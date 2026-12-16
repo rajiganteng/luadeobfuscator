@@ -75,6 +75,7 @@ $('file').onchange = e => pick(e.target.files[0]);
 }));
 
 async function fixName(source) {
+  if (/\.(lua|luac)$/i.test(source.name)) return source.name;
   const head = new Uint8Array(await source.slice(0, 1).arrayBuffer());
   const baseName = source.name.replace(/(\.(lua|luac|txt))+$/i, '') || 'input';
   return baseName + (head[0] === 27 ? '.luac' : '.lua');
