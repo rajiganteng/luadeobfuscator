@@ -103,18 +103,15 @@ async function call(path) {
 $('deob').onclick = async () => {
   busy = true; show();
   $('out').hidden = true;
-  let found = '';
   try {
-    say('Mendeteksi obfuscator…');
+    say('Process Deobfuscate…');
     try {
-      const o = (await call('/detect')).obfuscator;
-      if (o) found = o.name;
-    } catch (e) { }
-    say((found ? 'Terdeteksi ' + found + '. ' : '') + 'Sedang deobfuscate…');
+      await call('/detect');
+    } catch (e) { console.warn(e); }
     const data = await call('/deobfuscate');
     result = data.result;
     $('out').hidden = false;
-    say((found ? found + ', ' : '') + 'selesai dalam ' + data.elapsed);
+    say('Done, ' + data.elapsed);
   } catch (e) {
     say(e instanceof TypeError ? 'Tidak bisa menghubungi API. Cek koneksi atau proxy/CORS.' : e.message, true);
   }
@@ -123,7 +120,7 @@ $('deob').onclick = async () => {
 $('save').onclick = () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([result]));
-  a.download = file.name.replace(/\.\w+$/, '') + '.deobf.lua';
+  a.download = file.name.replace(/\.\w+$/, '') + '.deobfuscate.lua';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
