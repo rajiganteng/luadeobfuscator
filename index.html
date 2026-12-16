@@ -41,6 +41,7 @@ footer{text-align:center;color:var(--mute);margin-top:28px;font-size:13px}
 <div class="row"><button id="deob" class="main" disabled>Deobfuscate</button></div>
 <p id="status" role="status"></p>
 <div class="row" id="out" hidden><button id="save" class="main">Download The Result</button></div>
+<pre id="code" hidden></pre>
 <footer>Lua Deobfuscator | Razzinsomnia</footer>
 </main>
 <script>
@@ -62,6 +63,7 @@ function pick(f) {
   result = '';
   $('file').value = '';
   $('out').hidden = true;
+  $('code').hidden = true;
   say('');
   show();
 }
@@ -103,6 +105,7 @@ async function call(path) {
 $('deob').onclick = async () => {
   busy = true; show();
   $('out').hidden = true;
+  $('code').hidden = true;
   try {
     say('Process Deobfuscate…');
     try {
@@ -111,7 +114,9 @@ $('deob').onclick = async () => {
     const data = await call('/deobfuscate');
     result = data.result;
     $('out').hidden = false;
-    say('Done, ' + data.elapsed);
+    $('code').textContent = result;
+    $('code').hidden = false;
+    say('Done, Time ' + data.elapsed);
   } catch (e) {
     say(e instanceof TypeError ? 'Tidak bisa menghubungi API. Cek koneksi atau proxy/CORS.' : e.message, true);
   }
