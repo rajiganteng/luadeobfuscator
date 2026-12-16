@@ -82,7 +82,10 @@ async function fixName(source) {
 }
 async function call(path) {
   const body = new FormData();
-  body.append('file', file, await fixName(file));
+  const sentName = await fixName(file);
+  const firstBytes = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+  const hex = Array.from(firstBytes, byte => byte.toString(16).padStart(2, '0')).join(' ');
+  body.append('file', file, sentName);
   const res = await fetch(apiBase + path, { method: 'POST', body });
   const text = await res.text();
   let data = null;
@@ -90,7 +93,7 @@ async function call(path) {
   if (!res.ok || !data || !data.ok) {
     const detail = data && data.error ? data.error : text;
     const message = typeof detail === 'string' ? detail : JSON.stringify(detail);
-    throw new Error(path + ' gagal (HTTP ' + res.status + '): ' + message.slice(0, 200));
+    throw new Error(path + ' gagal (HTTP ' + res.status + '): ' + message.slice(0, 200) + ' [' + sentName + ', ' + file.size + ' byte, awal ' + hex + ']');
   }
   return data;
 }
