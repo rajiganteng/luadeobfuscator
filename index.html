@@ -15,16 +15,17 @@ p{color:var(--mute);margin:8px 0}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
 #drop{position:relative;border:2px dashed var(--line);border-radius:14px;background:var(--panel);padding:36px 16px;text-align:center}
 #drop.over{border-color:var(--blue)}
-#name{overflow-wrap:anywhere;color:var(--ink)}
-#remove{position:absolute;top:8px;right:8px;flex:none;width:36px;height:36px;padding:0;font-size:20px}
+.item{position:relative;margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.name{margin:0;padding-right:44px;overflow-wrap:anywhere;color:var(--ink)}
+.remove{position:absolute;top:8px;right:8px;flex:none;width:36px;height:36px;padding:0;font-size:20px}
 [hidden]{display:none!important}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 button{flex:1;font:600 .95rem system-ui;padding:11px 16px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
 button.main{background:var(--blue);border-color:var(--blue);color:#04101f}
 button:disabled{opacity:.4;cursor:default}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
-#status{min-height:24px;text-align:center}
-#status.err{color:var(--bad)}
+.status{margin:6px 0 0}
+.status.err{color:var(--bad)}
 pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto;max-height:60vh;font:13px/1.5 ui-monospace,monospace}
 footer{text-align:center;color:var(--mute);margin-top:28px;font-size:13px}
 </style>
@@ -33,47 +34,56 @@ footer{text-align:center;color:var(--mute);margin-top:28px;font-size:13px}
 <main>
 <header><h1>Lua Deobfuscator</h1><p>Support Prometheus/WeAreDevs + LuaJIT</p></header>
 <div id="drop">
-<button id="remove" aria-label="Hapus file" hidden>×</button>
-<p id="name">Upload File Here</p>
-<input type="file" id="file" hidden>
+<p>Upload File Here</p>
+<input type="file" id="file" multiple hidden>
 <div class="row"><button id="load">Upload File</button></div>
 </div>
+<div id="list"></div>
 <div class="row"><button id="deob" class="main" disabled>Deobfuscate</button></div>
-<p id="status" role="status"></p>
-<div class="row" id="out" hidden><button id="save" class="main">Download The Result</button></div>
-<pre id="code" hidden></pre>
+<div class="row"><button id="all" class="main" hidden>Download All</button></div>
 <footer>Lua Deobfuscator | Razzinsomnia</footer>
 </main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const apiBase = location.protocol === 'file:' ? 'https://luadeobfuscator-five.vercel.app' : '/api';
 const $ = id => document.getElementById(id);
-let file = null, result = '', busy = false;
+let items = [], busy = false;
 
-const say = (text, err) => { $('status').textContent = text; $('status').className = err ? 'err' : ''; };
-function show() {
-  $('name').textContent = file ? file.name + ' (' + (file.size / 1024).toFixed(1) + ' KB)' : 'Upload File Here';
-  $('remove').hidden = !file;
-  $('load').hidden = !!file;
-  $('deob').disabled = busy || !file;
-  $('remove').disabled = busy;
+function element(tag, props, parent) {
+  const node = Object.assign(document.createElement(tag), props);
+  if (parent) parent.appendChild(node);
+  return node;
 }
-function pick(f) {
+function render() {
+  $('list').textContent = '';
+  items.forEach(item => {
+    const box = element('div', { className: 'item' }, $('list'));
+    element('p', { className: 'name', textContent: item.file.name + ' (' + (item.file.size / 1024).toFixed(1) + ' KB)' }, box);
+    const remove = element('button', { className: 'remove', textContent: '×', disabled: busy, ariaLabel: 'Hapus ' + item.file.name }, box);
+    remove.onclick = () => { items = items.filter(other => other !== item); render(); };
+    if (item.status) element('p', { className: item.failed ? 'status err' : 'status', textContent: item.status }, box);
+    if (item.result !== null) {
+      const row = element('div', { className: 'row' }, box);
+      element('button', { textContent: 'Download' }, row).onclick = () => save(new Blob([item.result]), outputName(item));
+      element('pre', { textContent: item.result }, box);
+    }
+  });
+  $('load').disabled = busy;
+  $('deob').disabled = busy || !items.length;
+  $('all').hidden = busy || items.length < 2 || !items.some(item => item.result !== null);
+}
+function add(files) {
   if (busy) return;
-  file = f || null;
-  result = '';
+  for (const file of files) items.push({ file, result: null, status: '', failed: false });
   $('file').value = '';
-  $('out').hidden = true;
-  $('code').hidden = true;
-  say('');
-  show();
+  render();
 }
 $('load').onclick = () => $('file').click();
-$('remove').onclick = () => pick(null);
-$('file').onchange = e => pick(e.target.files[0]);
+$('file').onchange = e => add(e.target.files);
 ['dragover', 'dragleave', 'drop'].forEach(type => window.addEventListener(type, e => {
   e.preventDefault();
   $('drop').classList.toggle('over', type === 'dragover');
-  if (type === 'drop' && e.dataTransfer.files[0]) pick(e.dataTransfer.files[0]);
+  if (type === 'drop') add(e.dataTransfer.files);
 }));
 
 async function fixName(source) {
@@ -85,7 +95,7 @@ async function fixName(source) {
   if (isText) return baseName + '.lua';
   return /\.(lua|luac)$/i.test(source.name) ? source.name : baseName + '.lua';
 }
-async function call(path) {
+async function call(path, file) {
   const body = new FormData();
   const sentName = await fixName(file);
   const firstBytes = new Uint8Array(await file.slice(0, 4).arrayBuffer());
@@ -103,31 +113,45 @@ async function call(path) {
   return data;
 }
 $('deob').onclick = async () => {
-  busy = true; show();
-  $('out').hidden = true;
-  $('code').hidden = true;
-  try {
-    say('Process Deobfuscate…');
+  busy = true;
+  items.forEach(item => { item.result = null; item.status = ''; item.failed = false; });
+  render();
+  for (const item of items) {
+    item.status = 'Process Deobfuscate…';
+    render();
     try {
-      await call('/detect');
-    } catch (e) { console.warn(e); }
-    const data = await call('/deobfuscate');
-    result = data.result;
-    $('out').hidden = false;
-    $('code').textContent = result;
-    $('code').hidden = false;
-    say('Done, Time ' + data.elapsed);
-  } catch (e) {
-    say(e instanceof TypeError ? 'Tidak bisa menghubungi API. Cek koneksi atau proxy/CORS.' : e.message, true);
+      try {
+        await call('/detect', item.file);
+      } catch (e) { console.warn(e); }
+      const data = await call('/deobfuscate', item.file);
+      item.result = data.result;
+      item.status = 'Done, Time ' + data.elapsed;
+    } catch (e) {
+      item.failed = true;
+      item.status = e instanceof TypeError ? 'Tidak bisa menghubungi API. Cek koneksi atau proxy/CORS.' : e.message;
+    }
   }
-  busy = false; show();
+  busy = false;
+  render();
 };
-$('save').onclick = () => {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([result]));
-  a.download = file.name.replace(/\.\w+$/, '') + '.deobfuscate.lua';
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+function outputName(item) {
+  return item.file.name.replace(/\.\w+$/, '') + '.deobfuscate.lua';
+}
+function save(blob, name) {
+  const link = element('a', { href: URL.createObjectURL(blob), download: name });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+$('all').onclick = async () => {
+  const zip = new JSZip();
+  const used = new Set();
+  items.filter(item => item.result !== null).forEach(item => {
+    let name = outputName(item);
+    for (let count = 2; used.has(name); count++) name = count + '_' + outputName(item);
+    used.add(name);
+    zip.file(name, item.result);
+  });
+  save(await zip.generateAsync({ type: 'blob' }), 'razzinsomniaDeobfuscate.zip');
 };
 </script>
 </body>
